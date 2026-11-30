@@ -1,0 +1,34 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+let listener;const ports=[];
+const chrome={runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},connectNative:()=>{const p={onMessage:{addListener:f=>p.incoming=f},onDisconnect:{addListener:f=>p.disconnected=f},postMessage:m=>p.sent=m,disconnect:()=>p.disconnected()};ports.push(p);return p;},sendNativeMessage:(_h,_m,cb)=>cb({ok:true})}};
+vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../extension/background.js'),'utf8'),{chrome,URL});
+const id='AbCdEf_123-';const sender={tab:{id:1},frameId:0,url:'https://www.youtube.com/watch?v='+id};
+function call(m,s=sender){let result;listener(m,s,r=>result=r);return result;}
+const start=mode=>call({action:'download',id,mode});const status=mode=>call({action:'status',id,mode}).job;
+assert.equal(call({action:'download',id,mode:'mp3'},{...sender,url:'https://evil.example/'}).ok,false);
+assert.equal(start('audio').ok,false);assert.equal(start('mp3').ok,true);assert.equal(ports[0].sent.mode,'mp3');
+assert.equal(start('mp3').ok,false);assert.equal(start('mp4').ok,true);assert.equal(ports[1].sent.mode,'mp4');
+ports[0].incoming({type:'progress',percent:42,message:'test'});assert.equal(status('mp3').percent,42);assert.equal(status('mp4').percent,0);
+ports[0].incoming({type:'done',message:'Готово',file:'/tmp/mock.mp3'});assert.equal(status('mp3').active,false);assert.equal(status('mp4').active,true);
+ports[1].disconnected();assert.equal(status('mp4').state,'error');assert.equal(status('mp3').state,'done');
+assert.equal(call({action:'ping'},{url:'chrome-extension://test/popup.html'}).ok,true);
+console.log('PASS: independent formats, duplicate guard, origin, removed mode, progress, completion, disconnect, popup');
+
+const homeSender={...sender,url:'https://www.youtube.com/'};
+const newId='12345678901';
+assert.equal(call({action:'download',id:newId,mode:'mp4',quality:2160,folder:'/tmp/Media'},homeSender).ok,true);
+assert.equal(ports[2].sent.quality,2160);assert.equal(ports[2].sent.folder,'/tmp/Media');
+ports[2].incoming({type:'done'});
+const batch={action:'download',id:'list:WL',mode:'mp3',ids:[id,newId,id],quality:1080,folder:''};
+assert.equal(call({...batch,ids:['bad']},homeSender).ok,false);
+assert.equal(call(batch,homeSender).ok,true);assert.equal(ports[3].sent.action,'batch');assert.equal(ports[3].sent.ids.length,2);
+assert.equal(start('mp3').ok,false);
+assert.equal(call({...batch,mode:'mp4'},homeSender).ok,true);
+assert.equal(ports[4].sent.action,'batch');
+assert.equal(start('mp4').ok,false);
+ports[3].incoming({type:'done'});
+assert.equal(call({action:'status',id:'list:WL',mode:'mp4'},homeSender).job.active,true);
+ports[4].incoming({type:'done'});
+assert.equal(start('mp4').ok,true);ports[5].incoming({type:'done'});
+assert.equal(call({action:'status',id:'list:WL',mode:'mp3'},homeSender).job.state,'done');
+console.log('PASS: stale SPA URL, 4K and folder forwarding, Watch Later batch, dedup and parallel format queues');

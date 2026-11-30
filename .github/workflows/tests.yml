@@ -1,0 +1,27 @@
+name: Offline tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Python tests (including FFmpeg cover test)
+        run: python3 -m unittest discover -s tests -p test_host.py
+      - name: JavaScript checks
+        run: |
+          for f in extension/*.js; do node --check "$f" || exit 1; done
+          node tests/test_background.cjs
+          node tests/test_content.cjs
+      - name: Shell syntax checks
+        run: |
+          for f in *.sh; do bash -n "$f" || exit 1; done

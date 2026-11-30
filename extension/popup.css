@@ -1,0 +1,4 @@
+body{font:13px system-ui,sans-serif;width:310px;padding:12px;margin:0;color:#222;background:#fafafa}h2{font-size:18px;margin:0 0 10px}button{padding:9px 12px;border:0;border-radius:8px;background:#2458c6;color:white;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px system-ui;background:#eee;padding:10px;border-radius:8px}@media(prefers-color-scheme:dark){body{background:#202124;color:#eee}pre{background:#34353a}}
+body{width:330px}label{display:block;font-weight:600;margin:10px 0 5px}input,select{box-sizing:border-box;width:100%;padding:8px;border:1px solid #999;border-radius:6px;color:inherit;background:inherit}button{margin:4px 3px 4px 0}#saved{min-height:1em;white-space:pre-wrap}
+
+h2{display:flex;align-items:center;gap:8px}
